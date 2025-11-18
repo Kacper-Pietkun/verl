@@ -15,5 +15,12 @@ megatron:
   seed: ${oc.select:actor_rollout_ref.actor.megatron.seed,42}
   override_transformer_config: ${oc.select:actor_rollout_ref.actor.megatron.override_transformer_config,{}}
   use_mbridge: ${oc.select:actor_rollout_ref.actor.megatron.use_mbridge,False}
+  use_fused_sdpa: True
+  use_fused_sdpa_with_recompute: True
+  use_fused_sdpa_with_sync: False
+  use_torch_compile: False
+  torch_compile_dynamic: null
+  use_torch_compiled_autograd: False
+  torch_compile_cache_size_limit: 0
 
 load_weight: True

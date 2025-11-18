@@ -52,6 +52,10 @@ megatron:
   # Path for distributed checkpoints
   dist_checkpointing_path: null
 
+  use_fused_sdpa: True
+  use_fused_sdpa_with_recompute: True
+  use_fused_sdpa_with_sync: False
+
   # RNG seed for megatron
   seed: ${oc.select:actor_rollout_ref.actor.megatron.seed,42}
 

@@ -35,7 +35,7 @@ from packaging.version import parse as parse_version
 from tensordict import TensorDict
 from torch.utils.data import DataLoader
 
-from verl.utils.device import get_device_id, get_torch_device
+from verl.utils.device import get_device_id, get_torch_device, is_hpu_available
 from verl.utils.py_functional import union_two_dict
 from verl.utils.torch_functional import allgather_dict_tensors
 
@@ -601,7 +601,11 @@ class DataProto:
 
         """
         if self.batch is not None:
-            self.batch = self.batch.to(device)
+            if not is_hpu_available:
+                self.batch = self.batch.to(device)
+            else:
+                for key in self.batch.keys():
+                    self.batch[key] = self.batch[key].to(device)
         return self
 
     def select(self, batch_keys=None, non_tensor_batch_keys=None, meta_info_keys=None, deepcopy=False) -> "DataProto":

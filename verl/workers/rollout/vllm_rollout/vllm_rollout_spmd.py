@@ -61,7 +61,7 @@ except ModuleNotFoundError:
 
 from verl import DataProto
 from verl.third_party.vllm import VLLM_SLEEP_LEVEL
-from verl.utils.device import is_npu_available
+from verl.utils.device import is_npu_available, is_hpu_available
 from verl.utils.distributed import initialize_global_process_group_ray
 from verl.utils.profiler import GPUMemoryLogger
 from verl.utils.ray_utils import ray_noset_visible_devices
@@ -189,9 +189,16 @@ class vLLMRollout(BaseRollout):
             else:
                 logger.warning(f"cudagraph_capture_sizes must be a list, but got {cudagraph_capture_sizes}")
 
+        max_num_seqs = config.get("max_num_seqs", 0)
+        if max_num_seqs > 0:
+            engine_kwargs["max_num_seqs"] = max_num_seqs
+
+        force_enable_sleep_mode = config.get("enable_sleep_mode", True)
+        enable_sleep_mode = True if not is_hpu_available or force_enable_sleep_mode else False
+
         self.inference_engine = LLM(
             model=model_path,
-            enable_sleep_mode=config.free_cache_engine,
+            enable_sleep_mode=enable_sleep_mode,
             tensor_parallel_size=tensor_parallel_size,
             distributed_executor_backend="external_launcher",
             dtype=config.dtype,

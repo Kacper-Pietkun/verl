@@ -95,3 +95,6 @@ profiler:
 
   # specific tool config
   tool_config: ${oc.select:actor_rollout_ref.actor.profiler.tool_config,null}
+
+force_keep_padding: False # do not call remove left padding for forward step to avoid dynamic shape
+seq_len_alignment: 128 # align seq_len to multiple of this value, 0 means no alignment, also this is the bucket size for recompile

@@ -40,6 +40,14 @@ use_dist_checkpointing: False
 # distributed checkpointing path
 dist_checkpointing_path: null
 
+use_fused_sdpa: True
+use_fused_sdpa_with_recompute: True
+use_fused_sdpa_with_sync: False
+use_torch_compile: False
+torch_compile_dynamic: null
+use_torch_compiled_autograd: False
+torch_compile_cache_size_limit: 0
+
 # oc.select: default val for ref.megatron.seed
 seed: 42
 

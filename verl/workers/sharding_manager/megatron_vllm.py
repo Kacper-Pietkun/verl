@@ -30,7 +30,7 @@ from verl.models.mcore.weight_converter import McoreToHFWeightConverterBase
 from verl.protocol import all_gather_data_proto
 from verl.third_party.vllm import LLM, VLLM_SLEEP_LEVEL
 from verl.third_party.vllm import parallel_state as vllm_ps
-from verl.utils.device import get_torch_device, set_expandable_segments
+from verl.utils.device import get_torch_device, set_expandable_segments, get_device_name, is_hpu_available
 from verl.utils.import_utils import deprecated
 from verl.utils.megatron_utils import load_megatron_model_to_gpu, offload_megatron_model_to_cpu, per_tensor_generator
 from verl.utils.memory_utils import aggressive_empty_cache
@@ -141,6 +141,8 @@ class MegatronVLLMShardingManager(BaseShardingManager):
         else:
             self.gen_random_states = None
 
+        self.inference_engine_enable_sleep_mode = True
+
     @GPUMemoryLogger(role="megatron vllm sharding_manager", logger=logger)
     def __enter__(self):
         self.timing = {}
@@ -153,7 +155,7 @@ class MegatronVLLMShardingManager(BaseShardingManager):
 
             set_expandable_segments(False)
 
-            if self.rollout_config.free_cache_engine:
+            if self.inference_engine_enable_sleep_mode and self.rollout_config.free_cache_engine:
                 if "tags" in inspect.signature(self.inference_engine.wake_up).parameters:
                     self.inference_engine.wake_up(tags=["weights"])
                 else:
@@ -168,7 +170,10 @@ class MegatronVLLMShardingManager(BaseShardingManager):
                     self.transformer_config,
                     self.layer_name_mapping,
                 )
-            model = self.model_runner.model
+            if is_hpu_available:
+                    model = self.model_runner.model.model
+            else:
+                model = self.model_runner.model
             from verl.utils.vllm.patch import patch_vllm_moe_model_weight_loader
 
             patch_vllm_moe_model_weight_loader(model)
@@ -181,7 +186,8 @@ class MegatronVLLMShardingManager(BaseShardingManager):
             aggressive_empty_cache(force_sync=True)
 
             if (
-                self.rollout_config.free_cache_engine
+                self.inference_engine_enable_sleep_mode
+                and self.rollout_config.free_cache_engine
                 and "tags" in inspect.signature(self.inference_engine.wake_up).parameters
             ):
                 self.inference_engine.wake_up(tags=["kv_cache"])
@@ -193,7 +199,7 @@ class MegatronVLLMShardingManager(BaseShardingManager):
 
     @GPUMemoryLogger(role="megatron vllm sharding_manager", logger=logger)
     def __exit__(self, exc_type, exc_value, traceback):
-        if self.rollout_config.free_cache_engine:
+        if self.inference_engine_enable_sleep_mode and self.rollout_config.free_cache_engine:
             self.inference_engine.sleep(level=VLLM_SLEEP_LEVEL)
         for model in self.actor_module:
             model.train()

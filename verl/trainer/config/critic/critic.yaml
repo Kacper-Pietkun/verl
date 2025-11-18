@@ -173,4 +173,6 @@ profiler:
 
       # Stack trace depth for memory allocations
       stack_depth: ${oc.select:global_profiler.global_tool_config.torch_memory.stack_depth,32}
-      
+
+force_keep_padding: False # do not call remove left padding for forward step to avoid dynamic shape
+seq_len_alignment: 128 # align seq_len to multiple of this value, 0 means no alignment, also this is the bucket size for recompile

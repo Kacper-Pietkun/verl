@@ -28,7 +28,7 @@ from megatron.core.transformer.enums import AttnBackend
 from transformers import GenerationConfig
 
 from verl.models.weight_loader_registry import get_weight_saver
-from verl.utils.device import get_device_name, get_torch_device
+from verl.utils.device import get_device_name, get_torch_device, is_hpu_available
 from verl.utils.fs import is_non_local, local_mkdir_safe
 from verl.utils.logger import log_with_rank
 from verl.utils.megatron.dist_checkpointing import load_dist_checkpointing, save_dist_checkpointing
@@ -231,7 +231,7 @@ class MegatronCheckpointManager(BaseCheckpointManager):
         return os.path.join(common_path, basename)
 
     def generate_state_dict(
-        self, generate_model: bool = True, generate_optimizer: bool = True, generate_extra: bool = True
+        self, generate_model: bool = True, generate_optimizer: bool = True, generate_extra: bool = True, optim_sd_kwargs=None
     ):
         # For save dist checkpointing
         state_dict = {}
@@ -252,7 +252,10 @@ class MegatronCheckpointManager(BaseCheckpointManager):
         # Optimizer State Dict
         if generate_optimizer:
             torch.distributed.barrier()
-            optimizer_sharded_states = self.optimizer.sharded_state_dict(state_dict)
+            if is_hpu_available:
+                optimizer_sharded_states = self.optimizer.sharded_state_dict(state_dict, **(optim_sd_kwargs or {}))
+            else:
+                optimizer_sharded_states = self.optimizer.sharded_state_dict(state_dict)
             state_dict["optimizer"] = optimizer_sharded_states
 
             if self.lr_scheduler is not None:
@@ -295,9 +298,13 @@ class MegatronCheckpointManager(BaseCheckpointManager):
         dist_checkpoint_path = get_dist_checkpoint_path(local_path)
 
         # Get State Dict for loading
-        sharded_state_dict = self.generate_state_dict(
-            self.should_load_model and self.use_dist_checkpointing, self.should_load_optimizer, self.should_load_extra
-        )
+        if is_hpu_available:
+            optim_sd_kwargs = dict(is_loading=True)
+            sharded_state_dict = self.generate_state_dict(self.should_load_model and self.use_dist_checkpointing, self.should_load_optimizer, self.should_load_extra, optim_sd_kwargs=optim_sd_kwargs)
+        else:
+            sharded_state_dict = self.generate_state_dict(
+                self.should_load_model and self.use_dist_checkpointing, self.should_load_optimizer, self.should_load_extra
+            )
         log_with_rank(f"Generated state dict for loading: {sharded_state_dict.keys()}", rank=self.rank, logger=logger)
 
         # Load Dist Checkpointing
